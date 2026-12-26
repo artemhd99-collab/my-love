@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Для тебя</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font:12px ui-monospace,Menlo,monospace;user-select:none;-webkit-user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+#gate{position:fixed;inset:0;z-index:1;display:flex;flex-direction:column;justify-content:center;padding:0 24px;transition:opacity 1s}
+#gate p{margin:0 0 12px;min-height:1.3em}
+.red{color:#d6224f}.ok{color:#3ddc6f;font-weight:bold}
+#say{font-style:italic;margin-top:14px}
+button{align-self:flex-start;margin:12px 0 18px;padding:14px 24px;background:#7a0a22;border:1px solid #d6224f;border-radius:4px;color:#fff;font:bold 12px ui-monospace,Menlo,monospace;letter-spacing:1px}
+small{opacity:.45}
+.h{opacity:0;transition:opacity .5s}
+</style>
+<canvas id="c"></canvas>
+<div id="gate">
+  <p class="red" id="sys"></p>
+  <p>[status] <span class="ok" id="st"></span></p>
+  <p id="say"></p>
+  <button class="h">🔒 СЕКРЕТНОЕ СООБЩЕНИЕ</button>
+  <small class="h">(или просто нажми в любом месте)</small>
+</div>
+<script>
+const tg=window.Telegram?.WebApp; tg?.ready(); tg?.expand(); tg?.setHeaderColor?.('#000000');
+const q=new URLSearchParams(location.search), NAME=q.get('n'), MSG=q.get('m');
+const $=id=>document.getElementById(id), wait=ms=>new Promise(r=>setTimeout(r,ms));
+let ready=false, start=0;
+async function type(id,s){for(const ch of s){$(id).textContent+=ch;await wait(25)}}
+(async()=>{
+  await type('sys','[system] Initializing heart.PROTOCOL_v2.0...');
+  await wait(400);await type('st','READY');
+  await type('say','> Секретное сообщение для тебя, открой его');
+  document.querySelectorAll('.h').forEach(e=>e.classList.remove('h'));ready=true;
+})();
+$('gate').onclick=()=>{if(!ready||start)return;tg?.HapticFeedback?.impactOccurred('heavy');
+  $('gate').style.opacity=0;$('gate').style.pointerEvents='none';start=performance.now()+800;build()};
+
+const words=['I love you','Te amo','Je t’aime','Ich liebe dich','Ti amo','Eu te amo','Я тебя люблю','愛してる','사랑해','我愛你','Seni seviyorum','Kocham cię','Jag älskar dig','Aku cinta kamu','Anh yêu em','Ik hou van je','S’agapo','ฉันรักคุณ','मैं तुमसे प्यार करता हूँ','Мен сені сүйемін'];
+const cv=$('c'),g=cv.getContext('2d');let W,H,items=[];
+const inside=(x,y)=>(x*x+y*y-1)**3-x*x*y*y*y<=0;
+
+// раскладываем слова по форме сердца без наложений
+function build(){
+  const S=Math.min(W*.4,H*.3),boxes=[];items=[];
+  for(let i=0;i<6000&&items.length<260;i++){
+    const x=Math.random()*2.3-1.15,y=Math.random()*2.3-1,fs=8+Math.random()*3;
+    const w=words[Math.random()*words.length|0];g.font=`bold ${fs}px sans-serif`;
+    const tw=g.measureText(w).width,px=W/2+x*S,py=H*.48-(y-.12)*S;
+    const l=(px-tw/2-W/2)/S,r=(px+tw/2-W/2)/S;
+    if(!inside(x,y)||!inside(l,y)||!inside(r,y))continue;
+    const b=[px-tw/2-3,py-fs/2-1,px+tw/2+3,py+fs/2+1];
+    if(boxes.some(o=>b[0]<o[2]&&b[2]>o[0]&&b[1]<o[3]&&b[3]>o[1]))continue;
+    boxes.push(b);items.push({w,fs,px,py,d:Math.random()*4500});
+  }
+}
+function size(){const d=Math.min(devicePixelRatio,3);W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0);if(start)build()}
+addEventListener('resize',size);size();
+
+function frame(t){
+  g.clearRect(0,0,W,H);
+  if(start){
+    const ph=((t-start)%1200)/1200, full=t-start>5000;
+    const beat=full?1+.04*Math.exp(-((ph-.1)**2)*250)+.025*Math.exp(-((ph-.3)**2)*250):1;
+    g.save();g.translate(W/2,H*.48);g.scale(beat,beat);g.translate(-W/2,-H*.48);
+    g.textAlign='center';g.textBaseline='middle';
+    for(const p of items){
+      const age=t-start-p.d;if(age<0)continue;
+      if(full&&Math.random()<.0006)p.d=t-start;          // случайные белые вспышки
+      const k=Math.min(1,age/900);
+      g.fillStyle=`rgb(${255-40*k},${255-221*k},${255-184*k})`;
+      g.globalAlpha=Math.min(1,.25+age/300);g.font=`bold ${p.fs}px sans-serif`;g.fillText(p.w,p.px,p.py);
+    }
+    g.restore();g.globalAlpha=1;
+    if(MSG&&t-start>6000){                                // личное послание под сердцем
+      g.globalAlpha=Math.min(1,(t-start-6000)/1500);g.fillStyle='#fff';g.font='italic 16px Georgia,serif';g.textAlign='center';
+      let line='',y=H*.8;
+      for(const ch of (NAME?NAME+', ':'')+MSG){line+=ch;
+        if(g.measureText(line).width>W-60){const i=line.lastIndexOf(' '),cut=i>0?i:line.length;g.fillText(line.slice(0,cut),W/2,y);line=line.slice(cut).trimStart();y+=21}}
+      g.fillText(line,W/2,y);g.globalAlpha=1;
+    }
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</html>
